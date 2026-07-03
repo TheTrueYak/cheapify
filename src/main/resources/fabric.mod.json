@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "cheapify",
+	"version": "${version}",
+	"name": "Cheapify",
+	"description": "makes reicpes cheaper!!!",
+	"authors": [
+		"yal"
+	],
+	"license": "ARR",
+	"icon": "assets/cheapify/icon.png",
+	"environment": "*",
+	"accessWidener": "cheapify.accesswidener",
+	"entrypoints": {
+		"main": [
+			"net.yak.cheapify.Cheapify"
+		]
+	},
+	"mixins": [
+		"cheapify.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.18.4",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
