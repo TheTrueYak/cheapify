@@ -63,6 +63,23 @@ public abstract class ServerRecipeManagerMixin {
 					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
 				}
 			}
+			else if (key.contains("gate")) {
+				if (shapedRecipe.raw.data.isPresent()) {
+					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+					List<String> pattern = new ArrayList<>(data.pattern());
+					pattern.removeFirst();
+					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+				}
+			}
+			else if (key.contains("fence")) {
+				shapedRecipe.result.setCount(2);
+				if (shapedRecipe.raw.data.isPresent()) {
+					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+					List<String> pattern = new ArrayList<>(data.pattern());
+					pattern.removeFirst();
+					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+				}
+			}
 			else if (key.contains("sign")) {
 				if (shapedRecipe.result.getCount() == 3) {
 					shapedRecipe.result.setCount(6);
