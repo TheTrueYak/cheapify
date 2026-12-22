@@ -1,23 +1,25 @@
 package net.yak.cheapify.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.*;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@Mixin(ServerRecipeManager.class)
-public abstract class ServerRecipeManagerMixin {
+@Mixin(RecipeManager.class)
+public abstract class RecipeManagerMixin {
 
-	@WrapMethod(method = "method_64689")
-	private static void cheapify$sanitizeRecipes(List<?> list, Identifier id, Recipe<?> recipe, Operation<Void> original) {
+	@WrapOperation(method = "apply(Ljava/util/Map;Lnet/minecraft/resource/ResourceManager;Lnet/minecraft/util/profiler/Profiler;)V", at = @At(value = "NEW", target = "(Lnet/minecraft/util/Identifier;Lnet/minecraft/recipe/Recipe;)Lnet/minecraft/recipe/RecipeEntry;"))
+	private static RecipeEntry<?> cheapify$sanitizeRecipes(Identifier id, Recipe<?> recipe, Operation<RecipeEntry<?>> original) {
 		if (recipe instanceof ShapedRecipe shapedRecipe) {
 			String key = shapedRecipe.result.getItem().getTranslationKey();
 			if (key.contains("slab")) {
@@ -63,6 +65,23 @@ public abstract class ServerRecipeManagerMixin {
 					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
 				}
 			}
+			else if (key.contains("gate")) {
+				if (shapedRecipe.raw.data.isPresent()) {
+					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+					List<String> pattern = new ArrayList<>(data.pattern());
+					pattern.removeFirst();
+					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+				}
+			}
+			else if (key.contains("fence")) {
+				shapedRecipe.result.setCount(2);
+				if (shapedRecipe.raw.data.isPresent()) {
+					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+					List<String> pattern = new ArrayList<>(data.pattern());
+					pattern.removeFirst();
+					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+				}
+			}
 			else if (key.contains("sign")) {
 				if (shapedRecipe.result.getCount() == 3) {
 					shapedRecipe.result.setCount(6);
@@ -84,24 +103,6 @@ public abstract class ServerRecipeManagerMixin {
 					}
 				}
 			}
-			else if (key.contains("_shelf")) {
-				shapedRecipe.result.setCount(6);
-				if (shapedRecipe.raw.data.isPresent()) {
-					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
-					Map<Character, Ingredient> newKey = new HashMap<>(data.key());
-					if (newKey.size() > 1) {
-						for (int i = 0; i < newKey.size(); i++) {
-							char c = (char) newKey.keySet().toArray()[i];
-							if (c != data.pattern().getFirst().charAt(0)) {
-								newKey.remove(c);
-							}
-						}
-					}
-					List<String> pattern = new ArrayList<>();
-					pattern.add(data.pattern().getFirst().substring(0, 2));
-					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(newKey, pattern), shapedRecipe.result, shapedRecipe.showNotification());
-				}
-			}
 			else if (key.contains("_wood")) {
 				shapedRecipe.result.setCount(4);
 			}
@@ -113,8 +114,9 @@ public abstract class ServerRecipeManagerMixin {
 					char c = (char) newKey.keySet().toArray()[0]; // who in their right mind would use more than one ingredient for a pressure plate
 					Ingredient oldIngredient = newKey.get(c);
 					String[] ingredient = { "" };
-					oldIngredient.getMatchingItems().forEach(itemRegistryEntry -> {
-						Item item = itemRegistryEntry.value();
+					ItemStack[] stacks = oldIngredient.getMatchingStacks();
+					for (ItemStack stack : stacks) {
+						Item item = stack.getItem();
 						String ingredientKey = item.getTranslationKey();
 						String namespace = ingredientKey.substring(ingredientKey.indexOf(".") + 1, ingredientKey.lastIndexOf("."));
 						String path = ingredientKey.substring(ingredientKey.lastIndexOf(".") + 1) + "_slab";
@@ -127,9 +129,9 @@ public abstract class ServerRecipeManagerMixin {
 						else if (Registries.ITEM.containsId(woodIngredientId)) {
 							ingredient[0] = woodIngredientId.toString();
 						}
-					});
+					}
 					if (!ingredient[0].isEmpty()) {
-						newKey.replace(c, oldIngredient, Ingredient.ofItem(Registries.ITEM.get(Identifier.of(ingredient[0]))));
+						newKey.replace(c, oldIngredient, Ingredient.ofItems(Registries.ITEM.get(Identifier.of(ingredient[0]))));
 						List<String> pattern = new ArrayList<>();
 						pattern.add(data.pattern().getFirst().charAt(0) + "");
 						recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(newKey, pattern), shapedRecipe.result, shapedRecipe.showNotification());
@@ -158,8 +160,7 @@ public abstract class ServerRecipeManagerMixin {
 				shapelessRecipe.result.setCount(4);
 			}
 		}
-		original.call(list, id, recipe);
+		return original.call(id, recipe);
 	}
-
 
 }
