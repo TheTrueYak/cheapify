@@ -132,14 +132,11 @@ public abstract class RecipeMapMixin {
 						String woodPath = ingredientKey.substring(ingredientKey.lastIndexOf(".") + 1).replaceAll("planks", "slab");
 						Identifier ingredientId = Identifier.fromNamespaceAndPath(namespace, path);
 						Identifier woodIngredientId = Identifier.fromNamespaceAndPath(namespace, woodPath);
-						Cheapify.LOGGER.info("for: " + itemRegistryEntry.value().getDescriptionId());
 						if (BuiltInRegistries.ITEM.containsKey(ingredientId)) {
 							ingredient[0] = ingredientId.toString();
-							Cheapify.LOGGER.info("added");
 						}
 						else if (BuiltInRegistries.ITEM.containsKey(woodIngredientId)) {
 							ingredient[0] = woodIngredientId.toString();
-							Cheapify.LOGGER.info("added wood");
 						}
 					});
 					if (!ingredient[0].isEmpty()) {
@@ -147,7 +144,6 @@ public abstract class RecipeMapMixin {
 						List<String> pattern = new ArrayList<>();
 						pattern.add(data.pattern().getFirst().charAt(0) + "");
 						recipe = new ShapedRecipe(shapedRecipe.commonInfo, shapedRecipe.bookInfo, ShapedRecipePattern.of(newKey, pattern), shapedRecipe.result.withCount(2));
-						Cheapify.LOGGER.info("made it with " + ingredient[0]);
 					}
 				}
 			}
