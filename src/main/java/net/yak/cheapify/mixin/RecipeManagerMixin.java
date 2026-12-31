@@ -1,5 +1,6 @@
 package net.yak.cheapify.mixin;
 
+import com.google.gson.JsonObject;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.item.Item;
@@ -7,6 +8,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.*;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.collection.DefaultedList;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -18,98 +20,100 @@ import java.util.Map;
 @Mixin(RecipeManager.class)
 public abstract class RecipeManagerMixin {
 
-	@WrapOperation(method = "apply(Ljava/util/Map;Lnet/minecraft/resource/ResourceManager;Lnet/minecraft/util/profiler/Profiler;)V", at = @At(value = "NEW", target = "(Lnet/minecraft/util/Identifier;Lnet/minecraft/recipe/Recipe;)Lnet/minecraft/recipe/RecipeEntry;"))
-	private static RecipeEntry<?> cheapify$sanitizeRecipes(Identifier id, Recipe<?> recipe, Operation<RecipeEntry<?>> original) {
+	@WrapOperation(method = "apply(Ljava/util/Map;Lnet/minecraft/resource/ResourceManager;Lnet/minecraft/util/profiler/Profiler;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/recipe/RecipeManager;deserialize(Lnet/minecraft/util/Identifier;Lcom/google/gson/JsonObject;)Lnet/minecraft/recipe/Recipe;"))
+	private static Recipe<?> cheapify$sanitizeRecipes(Identifier id, JsonObject json, Operation<Recipe<?>> original) {
+		Recipe<?> recipe = original.call(id, json);
 		if (recipe instanceof ShapedRecipe shapedRecipe) {
-			String key = shapedRecipe.result.getItem().getTranslationKey();
+			String key = shapedRecipe.output.getItem().getTranslationKey();
 			if (key.contains("slab")) {
-				shapedRecipe.result.setCount(4);
-				if (shapedRecipe.raw.data.isPresent()) {
-					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+				shapedRecipe.output.setCount(4);
+				if (shapedRecipe.input.data.isPresent()) {
+					RawShapedRecipe.Data data = shapedRecipe.input.data.get();
 					List<String> pattern = new ArrayList<>();
 					pattern.add(data.pattern().getFirst().substring(0, 2));
-					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.output, shapedRecipe.showNotification());
 				}
 			}
 			else if (key.contains("stair")) {
-				shapedRecipe.result.setCount(4);
-				if (shapedRecipe.raw.data.isPresent()) {
-					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
-					List<String> pattern = new ArrayList<>(data.pattern());
+				shapedRecipe.output.setCount(4);
+				if (!shapedRecipe.input.isEmpty()) {
+					DefaultedList<Ingredient> input = shapedRecipe.input;
+					List<Ingredient> pattern = new ArrayList<>();
+					pattern.addAll(input);
 					pattern.removeLast();
-					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.output, shapedRecipe.showNotification());
 				}
 			}
 			else if (key.contains("trapdoor")) {
-				if (shapedRecipe.raw.data.isPresent()) {
-					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
-					if (shapedRecipe.result.getCount() != 1) { // for wooden trapdoor crafting recipes only
-						shapedRecipe.result.setCount(12);
+				if (shapedRecipe.input.data.isPresent()) {
+					RawShapedRecipe.Data data = shapedRecipe.input.data.get();
+					if (shapedRecipe.output.getCount() != 1) { // for wooden trapdoor crafting recipes only
+						shapedRecipe.output.setCount(12);
 						List<String> pattern = new ArrayList<>(data.pattern());
 						pattern.removeLast();
-						recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+						recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.output, shapedRecipe.showNotification());
 					}
 					else if (data.key().size() == 1) { // ensures that the trapdoor recipe uses only one material (meant for crafting, not conversion)
-						shapedRecipe.result.setCount(8); // for non wooden trapdoor crafting recipes (like metal ones)
+						shapedRecipe.output.setCount(8); // for non wooden trapdoor crafting recipes (like metal ones)
 					}
 				}
 			}
-			else if (key.contains("door") && shapedRecipe.result.getCount() > 1) {
-				shapedRecipe.result.setCount(2);
-				if (shapedRecipe.raw.data.isPresent()) {
-					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+			else if (key.contains("door") && shapedRecipe.output.getCount() > 1) {
+				shapedRecipe.output.setCount(2);
+				if (shapedRecipe.input.data.isPresent()) {
+					RawShapedRecipe.Data data = shapedRecipe.input.data.get();
 					List<String> pattern = new ArrayList<>();
 					for (String s : data.pattern()) {
 						pattern.add(s.substring(0, 1));
 					}
-					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.output, shapedRecipe.showNotification());
 				}
 			}
 			else if (key.contains("gate")) {
-				if (shapedRecipe.raw.data.isPresent()) {
-					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+				if (shapedRecipe.input.data.isPresent()) {
+					RawShapedRecipe.Data data = shapedRecipe.input.data.get();
 					List<String> pattern = new ArrayList<>(data.pattern());
 					pattern.removeFirst();
-					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.output, shapedRecipe.showNotification());
 				}
 			}
 			else if (key.contains("fence")) {
-				shapedRecipe.result.setCount(2);
-				if (shapedRecipe.raw.data.isPresent()) {
-					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+				shapedRecipe.output.setCount(2);
+				if (shapedRecipe.input.data.isPresent()) {
+					RawShapedRecipe.Data data = shapedRecipe.input.data.get();
 					List<String> pattern = new ArrayList<>(data.pattern());
 					pattern.removeFirst();
-					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.output, shapedRecipe.showNotification());
 				}
 			}
 			else if (key.contains("sign")) {
-				if (shapedRecipe.result.getCount() == 3) {
-					shapedRecipe.result.setCount(6);
-					if (shapedRecipe.raw.data.isPresent()) {
-						RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+				if (shapedRecipe.output.getCount() == 3) {
+					shapedRecipe.output.setCount(6);
+					if (shapedRecipe.input.data.isPresent()) {
+						RawShapedRecipe.Data data = shapedRecipe.input.data.get();
 						List<String> pattern = new ArrayList<>(data.pattern());
 						pattern.removeFirst();
-						recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+						recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.output, shapedRecipe.showNotification());
 					}
 				}
 				if (key.contains("hanging")) {
-					shapedRecipe.result.setCount(6);
-					if (shapedRecipe.raw.data.isPresent()) {
-						RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+					shapedRecipe.output.setCount(6);
+					if (shapedRecipe.input.data.isPresent()) {
+						RawShapedRecipe.Data data = shapedRecipe.input.data.get();
 						List<String> pattern = new ArrayList<>();
 						pattern.add(" " + data.pattern().getFirst().charAt(0) + " ");
 						pattern.add(data.pattern().getLast());
-						recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+						recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.output, shapedRecipe.showNotification());
 					}
 				}
 			}
 			else if (key.contains("_wood")) {
-				shapedRecipe.result.setCount(4);
+				shapedRecipe.output.setCount(4);
 			}
 			else if (key.contains("pressure_plate")) {
-				shapedRecipe.result.setCount(2);
-				if (shapedRecipe.raw.data.isPresent() && !key.contains("weighted")) {
-					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+				shapedRecipe.output.setCount(2);
+				if (shapedRecipe.input.data.isPresent() && !key.contains("weighted")) {
+					RawShapedRecipe.Data data = shapedRecipe.input.data.get();
                     Map<Character, Ingredient> newKey = new HashMap<>(data.key());
 					char c = (char) newKey.keySet().toArray()[0]; // who in their right mind would use more than one ingredient for a pressure plate
 					Ingredient oldIngredient = newKey.get(c);
@@ -134,33 +138,33 @@ public abstract class RecipeManagerMixin {
 						newKey.replace(c, oldIngredient, Ingredient.ofItems(Registries.ITEM.get(Identifier.of(ingredient[0]))));
 						List<String> pattern = new ArrayList<>();
 						pattern.add(data.pattern().getFirst().charAt(0) + "");
-						recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(newKey, pattern), shapedRecipe.result, shapedRecipe.showNotification());
+						recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(newKey, pattern), shapedRecipe.output, shapedRecipe.showNotification());
 					}
 				}
 			}
 			else if (id.getPath().equals("lightning_rod")) {
-				shapedRecipe.result.setCount(2);
-				if (shapedRecipe.raw.data.isPresent()) {
-					RawShapedRecipe.Data data = shapedRecipe.raw.data.get();
+				shapedRecipe.output.setCount(2);
+				if (shapedRecipe.input.data.isPresent()) {
+					RawShapedRecipe.Data data = shapedRecipe.input.data.get();
 					List<String> pattern = new ArrayList<>(data.pattern());
 					pattern.removeLast();
-					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.result, shapedRecipe.showNotification());
+					recipe = new ShapedRecipe(shapedRecipe.getGroup(), shapedRecipe.getCategory(), RawShapedRecipe.create(data.key(), pattern), shapedRecipe.output, shapedRecipe.showNotification());
 				}
 			}
 			else if (key.contains("lantern")) {
-				shapedRecipe.result.setCount(4);
+				shapedRecipe.output.setCount(4);
 			}
 			else if (key.contains("chain")) {
-				shapedRecipe.result.setCount(3);
+				shapedRecipe.output.setCount(3);
 			}
 		}
 		if (recipe instanceof ShapelessRecipe shapelessRecipe) {
-			String key = shapelessRecipe.result.getItem().getTranslationKey();
+			String key = shapelessRecipe.output.getItem().getTranslationKey();
 			if (key.contains("button")) {
-				shapelessRecipe.result.setCount(4);
+				shapelessRecipe.output.setCount(4);
 			}
 		}
-		return original.call(id, recipe);
+		return recipe;
 	}
 
 }
